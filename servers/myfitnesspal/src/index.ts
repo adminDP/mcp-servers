@@ -10,6 +10,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { handleAuthorize, type AuthEnv } from "./auth";
 import { MfpClient } from "./mfp";
 import { handleSessionPage } from "./session";
+import { registerSyncTool } from "./sync";
 import { registerTools } from "./tools";
 
 export interface Env extends AuthEnv {
@@ -26,6 +27,7 @@ const mcpHandler = {
     const server = new McpServer({ name: "myfitnesspal", version: "0.1.0" });
     const mfp = new MfpClient(env.OAUTH_KV, env.MFP_SESSION_COOKIE, new URL("/session", request.url).toString());
     registerTools(server, mfp);
+    registerSyncTool(server, mfp, env.OAUTH_KV);
     // Stateless: every request gets a fresh server, so no Durable Objects are needed.
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

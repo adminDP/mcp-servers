@@ -106,6 +106,8 @@ export class MfpClient {
   private cookies: Cookies | null = null;
   private cookiesChanged = false;
   private token: Token | null = null;
+  /** Outgoing requests made so far (Workers allow 50 per request on the free plan). */
+  requests = 0;
 
   constructor(
     private readonly kv: KVNamespace,
@@ -195,6 +197,7 @@ export class MfpClient {
     let url = `${WWW}${path}`;
     let req: RequestInit = init;
     for (let hop = 0; ; hop++) {
+      this.requests++;
       const res = await fetch(url, {
         ...req,
         redirect: "manual",
@@ -282,6 +285,7 @@ export class MfpClient {
 
   async api<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
     const token = await this.getToken(retried);
+    this.requests++;
     const res = await fetch(`${API}${path}`, {
       ...init,
       headers: {
@@ -348,6 +352,54 @@ export class MfpClient {
       body: JSON.stringify({ items: [entry] }),
     });
     return body?.items?.[0]?.id;
+  }
+
+  /** Log several entries in one request. Returns the new entry ids in order. */
+  async addEntries(
+    entries: { food: { id: string; version: string }; serving: Serving; servings: number; meal: string; date: string }[],
+  ): Promise<(string | undefined)[]> {
+    if (!entries.length) return [];
+    const items = entries.map((e) => ({
+      type: "food_entry",
+      date: e.date,
+      meal_name: e.meal,
+      servings: e.servings,
+      food: { id: String(e.food.id), version: String(e.food.version) },
+      serving_size: { value: e.serving.value, unit: e.serving.unit, nutrition_multiplier: e.serving.nutrition_multiplier },
+    }));
+    const body = await this.api<{ items?: { id?: string }[] }>("/v2/diary", { method: "POST", body: JSON.stringify({ items }) });
+    return items.map((_, i) => body?.items?.[i]?.id);
+  }
+
+  /**
+   * Create a private custom food. `nutrition` is per one `serving` (energy in kcal).
+   * Same request the MFP apps use; verified 2026-12-12.
+   */
+  async createFood(input: {
+    description: string;
+    brand: string;
+    serving: { value: number; unit: string };
+    nutrition: { kcal: number; protein: number; carbohydrates: number; fat: number; fiber?: number; sugar?: number };
+  }): Promise<Food> {
+    const n = input.nutrition;
+    const item = {
+      description: input.description,
+      brand_name: input.brand,
+      public: false,
+      serving_sizes: [{ value: input.serving.value, unit: input.serving.unit, nutrition_multiplier: 1 }],
+      nutritional_contents: {
+        energy: { unit: "calories", value: round(n.kcal, 3) },
+        protein: round(n.protein, 3),
+        carbohydrates: round(n.carbohydrates, 3),
+        fat: round(n.fat, 3),
+        ...(n.fiber != null ? { fiber: round(n.fiber, 3) } : {}),
+        ...(n.sugar != null ? { sugar: round(n.sugar, 3) } : {}),
+      },
+    };
+    const body = await this.api<{ items?: Food[] }>("/v2/foods", { method: "POST", body: JSON.stringify({ item }) });
+    const food = body?.items?.[0];
+    if (!food?.id) throw new MfpError(`Creating the food "${input.description}" returned no id.`);
+    return food;
   }
 
   async deleteEntry(id: string): Promise<void> {
@@ -492,6 +544,11 @@ export class MfpClient {
 
 function hasSession(c: Cookies) {
   return Object.keys(c).some((k) => k === SESSION_COOKIE || k.startsWith(`${SESSION_COOKIE}.`));
+}
+
+function round(n: number, digits: number) {
+  const f = 10 ** digits;
+  return Math.round(n * f) / f;
 }
 
 function ttl(t: Token) {
