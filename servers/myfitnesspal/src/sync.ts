@@ -4,7 +4,8 @@
 // returns it. For every KT item this tool:
 //   1. skips it if the MFP diary already has the same food, meal and amount (safe to re-run);
 //   2. otherwise finds an MFP food for it: the one used last time (remembered in KV), the
-//      user's own "KT" copy, or a database food whose nutrition is within 5 % of KT's;
+//      user's own "KT" copy, or one of the first 3 database results whose name shares at
+//      least half of the KT title's words and whose nutrition is within 5 % of KT's;
 //   3. creates a private KT copy (brand "KT") when nothing fits;
 //   4. logs everything in one request.
 // Cloudflare's free plan allows 50 outgoing requests per call, so a day with many new
@@ -127,6 +128,15 @@ function fits(food: Food, a: Amount, want: PerUnit) {
     close(got.per.carbohydrates, want.carbohydrates, slack) &&
     close(got.per.fat, want.fat, slack);
   return ok ? got.serving : undefined;
+}
+
+/** At least half of the KT title's words (3+ letters, without diacritics) appear in the MFP name. */
+export function similarName(ktTitle: string, mfpName: string) {
+  const words = (t: string) => norm(t).split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+  const want = words(ktTitle);
+  if (!want.length) return false;
+  const have = new Set(words(mfpName));
+  return want.filter((w) => have.has(w)).length * 2 >= want.length;
 }
 
 function entryAmount(e: DiaryEntry): { qty: number; unit: string; portion: boolean } | undefined {
@@ -310,6 +320,7 @@ async function findOrCreate(
   const hits = await mfp.search(item.title).catch(() => []);
   for (const h of hits.slice(0, 3)) {
     if (!h.food_id || mfp.requests >= REQUEST_BUDGET) break;
+    if (!similarName(item.title, `${h.name} ${h.info}`)) continue; // no fetch for an unrelated hit
     const food = await mfp.food(h.food_id).catch(() => undefined);
     const serving = food && fits(food, a, per);
     if (food && serving) {
