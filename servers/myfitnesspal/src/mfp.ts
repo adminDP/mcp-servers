@@ -29,10 +29,11 @@ const TRANSIENT_COOKIES = new Set(["__cf_bm", "_cfuvid"]);
 
 export class MfpError extends Error {}
 export class SessionExpired extends MfpError {
-  constructor(setupUrl?: string) {
+  constructor(setupUrl?: string, detail?: string) {
     super(
       "MyFitnessPal session is missing or expired. Sign in to myfitnesspal.com in a browser, copy the " +
-        `${SESSION_COOKIE} cookie and paste it on ${setupUrl ?? "this server's /session page"}.`,
+        `${SESSION_COOKIE} cookie and paste it on ${setupUrl ?? "this server's /session page"}.` +
+        (detail ? ` (Details: ${detail})` : ""),
     );
   }
 }
@@ -181,34 +182,64 @@ export class MfpClient {
     }
   }
 
-  /** GET/POST on www.myfitnesspal.com with the session cookie. Login redirects become SessionExpired. */
+  /** Steps of the last www request, for error messages: "302 /a -> 200 /b". No cookie values. */
+  private trace: string[] = [];
+
+  /**
+   * GET/POST on www.myfitnesspal.com with the session cookie. Follows same-site redirects
+   * (re-sending the possibly rotated cookie); a redirect to the login page becomes SessionExpired.
+   */
   async www(path: string, init: RequestInit = {}): Promise<Response> {
     const cookies = await this.loadCookies();
-    const res = await fetch(`${WWW}${path}`, {
-      ...init,
-      redirect: "manual",
-      headers: { ...BROWSER_HEADERS, ...(init.headers as Record<string, string>), Cookie: this.cookieHeader(cookies) },
-    });
-    this.absorb(res);
-    const loc = res.headers.get("Location") ?? "";
-    if (res.status >= 300 && res.status < 400 && /\/account\/login|\/login/.test(loc)) throw new SessionExpired(this.setupUrl);
-    if (res.status === 401) throw new SessionExpired(this.setupUrl);
-    if (res.status === 403) {
-      const mitigated = res.headers.get("cf-mitigated");
-      throw new MfpError(
-        mitigated
-          ? "MyFitnessPal's bot protection (Cloudflare) blocked the request from this server."
-          : `MyFitnessPal refused ${path} (HTTP 403).`,
-      );
+    this.trace = [];
+    let url = `${WWW}${path}`;
+    let req: RequestInit = init;
+    for (let hop = 0; ; hop++) {
+      const res = await fetch(url, {
+        ...req,
+        redirect: "manual",
+        headers: { ...BROWSER_HEADERS, ...(req.headers as Record<string, string>), Cookie: this.cookieHeader(cookies) },
+      });
+      this.absorb(res);
+      const loc = res.headers.get("Location") ?? "";
+      this.trace.push(`${res.status} ${new URL(url).pathname}${loc ? ` -> ${new URL(loc, url).pathname}` : ""}`);
+      if (res.status >= 300 && res.status < 400 && loc) {
+        const next = new URL(loc, url);
+        if (/\/(account\/)?login|\/signin/i.test(next.pathname)) throw new SessionExpired(this.setupUrl, this.traceText());
+        if (!next.hostname.endsWith("myfitnesspal.com") || hop >= 5) return res;
+        url = next.toString();
+        req = { headers: init.headers }; // a redirect turns into a plain GET
+        continue;
+      }
+      if (res.status === 401) throw new SessionExpired(this.setupUrl, this.traceText());
+      if (res.status === 403) {
+        const mitigated = res.headers.get("cf-mitigated");
+        throw new MfpError(
+          mitigated
+            ? `MyFitnessPal's bot protection (Cloudflare, ${mitigated}) blocked the request from this server.`
+            : `MyFitnessPal refused ${path} (${this.traceText()}).`,
+        );
+      }
+      return res;
     }
-    return res;
+  }
+
+  private traceText() {
+    return this.trace.join(", ");
   }
 
   private async fetchToken(): Promise<Token> {
     const res = await this.www("/user/auth_token?refresh=true", { headers: { Accept: "application/json" } });
-    if (!(res.headers.get("Content-Type") ?? "").includes("json")) throw new SessionExpired(this.setupUrl);
-    const body = (await res.json()) as { access_token?: string; user_id?: string | number; expires_in?: number };
-    if (!body.access_token || !body.user_id) throw new SessionExpired(this.setupUrl);
+    const type = res.headers.get("Content-Type") ?? "";
+    const text = await res.text();
+    const why = () => `${this.traceText()}, ${type || "no content type"}, answer starts "${text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 120)}"`;
+    let body: { access_token?: string; user_id?: string | number; expires_in?: number } = {};
+    try {
+      body = JSON.parse(text);
+    } catch {
+      throw new SessionExpired(this.setupUrl, why());
+    }
+    if (!body.access_token || !body.user_id) throw new SessionExpired(this.setupUrl, why());
     return {
       access_token: body.access_token,
       user_id: String(body.user_id),
