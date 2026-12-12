@@ -18,6 +18,7 @@ Lets Claude (and other AI clients) read and write your [MyFitnessPal](https://ww
 | `get_diary` | A day's entries, totals and goals. |
 | `change_entry` / `delete_entries` | Fix a logged entry. |
 | `set_water` | Set the day's water in ml. |
+| `sync_kt_day` | Copy one day of the Kalorické tabulky diary into MFP (pass KT's `get_diary` meals as they are). Skips what is already there; reuses the earlier copy, your own "KT" food or a database food within 5 % of KT's values; otherwise creates a private KT copy. Remembers the KT→MFP food choice in KV. |
 
 ## How sign-in works (and why)
 
