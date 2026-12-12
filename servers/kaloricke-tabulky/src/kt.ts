@@ -7,7 +7,6 @@
 import { md5 } from "js-md5";
 
 const BASE = "https://www.kaloricketabulky.cz";
-const SESSION_KEY = "kt:session:v1";
 // Session cookies expire server-side after some idle time; we refresh on demand
 // anyway, the TTL just keeps stale cookies from piling up.
 const SESSION_TTL_SECONDS = 60 * 60 * 12;
@@ -104,6 +103,8 @@ export class KtClient {
     private readonly email: string,
     private readonly password: string,
     private readonly kv: KVNamespace,
+    // One cached KT session per user, so a multi-user mode can reuse this client as is.
+    private readonly sessionKey = "kt:session:v1:owner",
   ) {}
 
   // ---- Food database -------------------------------------------------------
@@ -262,7 +263,7 @@ export class KtClient {
   }
 
   private async session(): Promise<string> {
-    this.cookie ??= await this.kv.get(SESSION_KEY);
+    this.cookie ??= await this.kv.get(this.sessionKey);
     return this.cookie ?? this.login();
   }
 
@@ -283,7 +284,7 @@ export class KtClient {
       .join("; ");
     if (!cookie) throw new KtError("Login to Kalorické tabulky returned no session cookie");
     this.cookie = cookie;
-    await this.kv.put(SESSION_KEY, cookie, { expirationTtl: SESSION_TTL_SECONDS });
+    await this.kv.put(this.sessionKey, cookie, { expirationTtl: SESSION_TTL_SECONDS });
     return cookie;
   }
 }
