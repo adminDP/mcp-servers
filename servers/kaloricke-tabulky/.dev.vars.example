@@ -1,0 +1,4 @@
+# For local testing only (npm run dev). Copy to .dev.vars, never commit .dev.vars.
+KT_EMAIL=you@example.com
+KT_PASSWORD=your-kaloricke-tabulky-password
+OWNER_PASSPHRASE=a-long-random-phrase-only-you-know
