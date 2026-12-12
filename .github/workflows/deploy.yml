@@ -1,0 +1,55 @@
+# Deploys every MCP server under servers/ to Cloudflare Workers.
+# On a push to main, only servers whose folder changed are deployed.
+# "Run workflow" in the Actions tab deploys all of them.
+name: Deploy MCP servers
+
+on:
+  push:
+    branches: [main]
+    paths: ["servers/**"]
+  workflow_dispatch:
+
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    outputs:
+      servers: ${{ steps.list.outputs.servers }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: list
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
+            dirs=$(ls -d servers/*/ | xargs -n1 basename)
+          else
+            dirs=$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" -- servers/ | cut -d/ -f2 | sort -u)
+          fi
+          json=$(for d in $dirs; do [ -f "servers/$d/wrangler.jsonc" ] && echo "$d"; done | jq -R . | jq -sc .)
+          echo "servers=$json" >> "$GITHUB_OUTPUT"
+          echo "Deploying: $json"
+
+  deploy:
+    needs: find
+    if: needs.find.outputs.servers != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        server: ${{ fromJson(needs.find.outputs.servers) }}
+    defaults:
+      run:
+        working-directory: servers/${{ matrix.server }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: servers/${{ matrix.server }}/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
