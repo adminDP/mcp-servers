@@ -1,0 +1,4 @@
+# For local testing only (npm run dev). Copy to .dev.vars, never commit .dev.vars.
+OWNER_PASSPHRASE=a-long-random-phrase-only-you-know
+# Optional: MFP_SESSION_COOKIE=value-of-__Secure-next-auth.session-token
+# Optional: STATIC_TOKEN=random-string-of-24-or-more-characters

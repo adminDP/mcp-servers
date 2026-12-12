@@ -1,0 +1,16 @@
+{
+  // One Worker = one MCP server. Name becomes https://<name>.<your-subdomain>.workers.dev
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "myfitnesspal-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  // Stores OAuth tokens (hashed), the MyFitnessPal session cookie and its access token.
+  // No id: wrangler creates the namespace on first deploy.
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+  "vars": { "SERVER_TITLE": "MyFitnessPal" }
+  // Secrets (set in Cloudflare, never in this file): OWNER_PASSPHRASE, optional STATIC_TOKEN.
+  // The MFP session cookie is pasted on https://<worker>/session (or set as MFP_SESSION_COOKIE).
+}
