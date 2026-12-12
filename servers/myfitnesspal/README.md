@@ -25,8 +25,9 @@ MyFitnessPal's login form has bot protection, so a server can't log in with your
 Instead the Worker uses the **session cookie** of a browser where you're signed in:
 
 1. Open `https://myfitnesspal-mcp.<your-subdomain>.workers.dev/session`.
-2. Follow the steps on the page (sign in to myfitnesspal.com, F12 → Application → Cookies → copy the value of
-   `__Secure-next-auth.session-token`), type your `OWNER_PASSPHRASE`, paste, *Save*.
+2. Follow the steps on the page: sign in to myfitnesspal.com, F12 → Application → Cookies, and build one line
+   `__Secure-next-auth.session-token=<value>; _mfp_session=<value>` (the session token alone is rejected:
+   `/user/auth_token` also needs the `_mfp_session` cookie). Type your `OWNER_PASSPHRASE`, paste, *Save*.
 
 The Worker stores the cookie in its own KV storage and renews it daily, so it keeps working as long as the server
 is used at least once every ~30 days. Repeat the step only if MyFitnessPal signs you out (password change,
@@ -68,7 +69,8 @@ Same as the Kalorické tabulky server: add the `/mcp` URL in clients with OAuth,
   [myfitnesspal-mcp-python](https://github.com/AdamWalt/myfitnesspal-mcp-python) projects found.
 - Tested 2026-12-12: requests from a Cloudflare Worker to both hosts are not blocked by MyFitnessPal's Cloudflare
   bot protection (local tools need a Chrome TLS fingerprint; a Worker doesn't).
-- Energy is shown in your account's unit (kJ or kcal).
+- Energy is shown as kcal and kJ (MFP returns foods and goals in kcal but diary entries in the account's unit).
+- `set_water` is untested against the live site.
 
 ## Local development
 

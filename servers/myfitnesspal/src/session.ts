@@ -33,8 +33,10 @@ ${message}
 <ol>
  <li>Sign in at <a href="https://www.myfitnesspal.com" target="_blank" rel="noreferrer">myfitnesspal.com</a> in Chrome, Edge or Firefox.</li>
  <li>Press <b>F12</b> → <b>Application</b> tab (Firefox: <b>Storage</b>) → <b>Cookies</b> → <code>https://www.myfitnesspal.com</code>.</li>
- <li>Click <code>${SESSION_COOKIE}</code> and copy its <b>Value</b>.
-  <span class="muted">If you see <code>…session-token.0</code> and <code>.1</code> instead, paste both as <code>name=value; name=value</code>.</span></li>
+ <li>MyFitnessPal needs two cookies. In Notepad, write one line:<br>
+  <code>${SESSION_COOKIE}=<i>value</i>; _mfp_session=<i>value</i></code><br>
+  copying each <b>Value</b> from that list (double-click it, Ctrl+A, Ctrl+C).
+  <span class="muted">Or: Network tab → F5 → click the first request → Request Headers → right-click <code>cookie</code> → Copy value, and paste all of it.</span></li>
 </ol>
 <form method="post">
  <label>Owner passphrase<input type="password" name="passphrase" autocomplete="current-password" required></label>
