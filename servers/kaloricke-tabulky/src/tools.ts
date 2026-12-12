@@ -36,7 +36,7 @@ function compactItem(f: DiaryItem) {
     entry_id: f.id,
     title: f.title,
     amount: f.unit,
-    kcal: f.energy,
+    energy: f.energy == null ? undefined : `${f.energy} ${f.energyUnit ?? ""}`.trim(),
     protein_g: f.protein,
     carbs_g: f.carbohydrate,
     fat_g: f.fat,
@@ -159,7 +159,8 @@ export function registerTools(server: McpServer, kt: KtClient) {
         date: date ?? pragueToday(),
         meals: diary.times
           .filter((t) => t.foodstuff.length)
-          .map((t) => ({ meal: t.title, kcal: t.energyTotal, items: t.foodstuff.map(compactItem) })),
+          .map((t) => ({ meal: t.title, energy: t.energyTotal, items: t.foodstuff.map(compactItem) })),
+        // Energy values follow the account's unit setting (kJ or kcal); see summary.energyUnit.
         summary,
       });
     },

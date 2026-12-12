@@ -256,7 +256,8 @@ export class KtClient {
     } catch {
       throw new KtError(`KT ${path} answered HTTP ${res.status} with non-JSON: ${text.slice(0, 200)}`);
     }
-    if (body.code !== 0) {
+    // Most endpoints wrap data in {code: 0, data}; a few list endpoints answer {count, data} with no code.
+    if (body.code !== 0 && !(body.code === undefined && "data" in body)) {
       throw new KtError(`KT ${path} failed: ${body.message ?? JSON.stringify(body).slice(0, 300)}`);
     }
     return body.data as T;
