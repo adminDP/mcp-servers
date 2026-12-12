@@ -130,14 +130,23 @@ function fits(food: Food, a: Amount, want: PerUnit) {
   return ok ? got.serving : undefined;
 }
 
-/** At least half of the KT title's words (3+ letters, without diacritics) appear in the MFP name. */
+// Words that say little about what the food is ("bez cukru" matched Kofola for black tea).
+const GENERIC = new Set(["bez", "cukru", "cukrem", "tuku", "the", "and", "with", "obsah", "obsahem", "vysokym", "high", "protein"]);
+
+/**
+ * The KT title's first meaningful word appears in the MFP name, and so do at least half of its
+ * meaningful words (3+ letters, without diacritics, generic words left out).
+ */
 export function similarName(ktTitle: string, mfpName: string) {
-  const words = (t: string) => norm(t).split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+  const words = (t: string) => norm(t).split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !GENERIC.has(w));
   const want = words(ktTitle);
   if (!want.length) return false;
   const have = new Set(words(mfpName));
-  return want.filter((w) => have.has(w)).length * 2 >= want.length;
+  return have.has(want[0]) && want.filter((w) => have.has(w)).length * 2 >= want.length;
 }
+
+/** Water, plain tea and the like: any 0 kcal food "fits", so only the name can tell them apart. */
+const isZero = (per: PerUnit) => per.kcal === 0 && per.protein === 0 && per.carbohydrates === 0 && per.fat === 0;
 
 function entryAmount(e: DiaryEntry): { qty: number; unit: string; portion: boolean } | undefined {
   const s = e.serving_size;
@@ -223,6 +232,8 @@ export function registerSyncTool(server: McpServer, mfp: MfpClient, kv: KVNamesp
               const stored = await kv.get(mapKey(item.food_id));
               mapping = stored ? (JSON.parse(stored) as Mapping) : undefined;
             }
+            // A remembered 0 kcal match may be a wrong database food (found by values alone): look again.
+            if (mapping && isZero(per) && !known.has(item.food_id)) mapping = undefined;
             if (mapping && (mapping.kind !== a.kind || mapping.unit !== a.unit || !close(mapping.kcal, per.kcal, a.kind === "mass" ? 0.02 : 2))) {
               mapping = undefined; // KT's values changed or the unit differs: look again
             }
@@ -316,8 +327,8 @@ async function findOrCreate(
     if (serving) return toMapping(food, serving);
   }
 
-  // 3. A database food whose nutrition is within 5 % of KT's.
-  const hits = await mfp.search(item.title).catch(() => []);
+  // 3. A database food whose nutrition is within 5 % of KT's (not for 0 kcal items, where values prove nothing).
+  const hits = isZero(per) ? [] : await mfp.search(item.title).catch(() => []);
   for (const h of hits.slice(0, 5)) {
     if (!h.food_id || mfp.requests >= REQUEST_BUDGET) break;
     if (!similarName(item.title, `${h.name} ${h.info}`)) continue; // no fetch for an unrelated hit
