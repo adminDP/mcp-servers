@@ -7,6 +7,7 @@ Pushing to `main` deploys the servers that changed, via GitHub Actions.
 | Server | Folder | What it does |
 |---|---|---|
 | Kalorické tabulky | [`servers/kaloricke-tabulky`](servers/kaloricke-tabulky) | Search foods, log food and saved meals, read the diary |
+| MyFitnessPal | [`servers/myfitnesspal`](servers/myfitnesspal) | Search foods, log food and water, read the diary (sign-in via pasted session cookie) |
 
 ## How it fits together
 
