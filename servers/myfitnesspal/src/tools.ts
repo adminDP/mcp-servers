@@ -23,13 +23,19 @@ const norm = (s: string) =>
 function macros(n: Nutrition | undefined, factor = 1) {
   if (!n) return {};
   return {
-    energy: n.energy ? `${r1(n.energy.value * factor)} ${n.energy.unit === "kilojoules" ? "kJ" : "kcal"}` : undefined,
+    energy: n.energy ? energyText(n.energy.value * factor, n.energy.unit) : undefined,
     protein_g: r1((n.protein ?? 0) * factor),
     carbs_g: r1((n.carbohydrates ?? 0) * factor),
     fat_g: r1((n.fat ?? 0) * factor),
     fiber_g: n.fiber == null ? undefined : r1(n.fiber * factor),
     sugar_g: n.sugar == null ? undefined : r1(n.sugar * factor),
   };
+}
+
+/** MFP mixes units (foods and goals in kcal, diary entries in the account's kJ), so always show both. */
+function energyText(value: number, unit: string) {
+  const kcal = unit === "kilojoules" ? value / 4.184 : value;
+  return `${Math.round(kcal)} kcal (${Math.round(kcal * 4.184)} kJ)`;
 }
 
 const servingLabel = (s: Serving) => `${Math.round(s.value * 1000) / 1000} ${s.unit}`;
