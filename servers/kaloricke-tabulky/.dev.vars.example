@@ -2,3 +2,4 @@
 KT_EMAIL=you@example.com
 KT_PASSWORD=your-kaloricke-tabulky-password
 OWNER_PASSPHRASE=a-long-random-phrase-only-you-know
+# Optional: STATIC_TOKEN=random-string-of-24-or-more-characters

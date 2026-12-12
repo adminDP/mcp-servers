@@ -14,6 +14,7 @@ export interface Env extends AuthEnv {
   OAUTH_KV: KVNamespace;
   KT_EMAIL: string;
   KT_PASSWORD: string;
+  STATIC_TOKEN?: string;
 }
 
 const SCOPES = ["mcp"];
@@ -72,8 +73,26 @@ function providerFor(origin: string): OAuthProvider<Env> {
   return p;
 }
 
+// Optional fixed token for clients whose OAuth support is weak (some CLIs):
+// send `Authorization: Bearer <STATIC_TOKEN>`. Unset STATIC_TOKEN to turn it off.
+async function hasStaticToken(request: Request, env: Env): Promise<boolean> {
+  const token = env.STATIC_TOKEN;
+  const header = request.headers.get("Authorization") ?? "";
+  if (!token || token.length < 24 || !header.startsWith("Bearer ")) return false;
+  const enc = new TextEncoder();
+  const [a, b] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(header.slice(7).trim())),
+    crypto.subtle.digest("SHA-256", enc.encode(token)),
+  ]);
+  return crypto.subtle.timingSafeEqual(a, b);
+}
+
 export default {
-  fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    return providerFor(new URL(request.url).origin).fetch(request, env, ctx);
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname === "/mcp" && (await hasStaticToken(request, env))) {
+      return mcpHandler.fetch(request, env);
+    }
+    return providerFor(url.origin).fetch(request, env, ctx);
   },
 } satisfies ExportedHandler<Env>;

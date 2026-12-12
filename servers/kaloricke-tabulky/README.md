@@ -26,6 +26,7 @@ Meal slots: `breakfast`, `morning_snack`, `lunch`, `afternoon_snack`, `dinner`, 
 | `KT_EMAIL` | your Kalorické tabulky login email |
 | `KT_PASSWORD` | your Kalorické tabulky password |
 | `OWNER_PASSPHRASE` | a long phrase you make up; you type it once when connecting Claude |
+| `STATIC_TOKEN` (optional) | a random string of 24+ characters, for clients that can't do OAuth (see below) |
 
 ## Connect Claude
 
@@ -34,6 +35,22 @@ claude.ai → *Settings → Connectors → Add custom connector*
 - URL: `https://kaloricke-tabulky-mcp.<your-subdomain>.workers.dev/mcp`
 
 Click *Connect*. A page from your Worker asks for `OWNER_PASSPHRASE` → *Allow*. Done; it works on web, desktop and phone.
+
+## Other AI clients (Gemini CLI, Codex, Antigravity, Cursor…)
+
+The server speaks standard MCP over Streamable HTTP at `/mcp`, so any client with remote MCP support can use it.
+
+- **Clients with OAuth support**: add the URL above; they open the same passphrase page.
+- **Clients without good OAuth**: set the `STATIC_TOKEN` secret and configure the client to send the header
+  `Authorization: Bearer <STATIC_TOKEN>`. Example (Gemini CLI `settings.json`):
+
+```json
+{ "mcpServers": { "kaloricke-tabulky": {
+  "httpUrl": "https://kaloricke-tabulky-mcp.<your-subdomain>.workers.dev/mcp",
+  "headers": { "Authorization": "Bearer <STATIC_TOKEN>" } } } }
+```
+
+Treat the static token like a password. Delete the secret to switch that route off.
 
 ## Local development
 
