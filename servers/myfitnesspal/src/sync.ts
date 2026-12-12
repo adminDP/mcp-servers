@@ -4,7 +4,7 @@
 // returns it. For every KT item this tool:
 //   1. skips it if the MFP diary already has the same food, meal and amount (safe to re-run);
 //   2. otherwise finds an MFP food for it: the one used last time (remembered in KV), the
-//      user's own "KT" copy, or one of the first 3 database results whose name shares at
+//      user's own "KT" copy, or one of the first 5 database results whose name shares at
 //      least half of the KT title's words and whose nutrition is within 5 % of KT's;
 //   3. creates a private KT copy (brand "KT") when nothing fits;
 //   4. logs everything in one request.
@@ -318,7 +318,7 @@ async function findOrCreate(
 
   // 3. A database food whose nutrition is within 5 % of KT's.
   const hits = await mfp.search(item.title).catch(() => []);
-  for (const h of hits.slice(0, 3)) {
+  for (const h of hits.slice(0, 5)) {
     if (!h.food_id || mfp.requests >= REQUEST_BUDGET) break;
     if (!similarName(item.title, `${h.name} ${h.info}`)) continue; // no fetch for an unrelated hit
     const food = await mfp.food(h.food_id).catch(() => undefined);
