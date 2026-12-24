@@ -8,6 +8,7 @@ Pushing to `main` deploys the servers that changed, via GitHub Actions.
 |---|---|---|
 | Kalorické tabulky | [`servers/kaloricke-tabulky`](servers/kaloricke-tabulky) | Search foods, log food and saved meals, read the diary |
 | MyFitnessPal | [`servers/myfitnesspal`](servers/myfitnesspal) | Search foods, log food and water, read the diary (sign-in via pasted session cookie) |
+| NaGram | [`servers/nagram`](servers/nagram) | Search nagram.cz recipes and foods, use the NaGram diary and shopping list |
 
 ## How it fits together
 

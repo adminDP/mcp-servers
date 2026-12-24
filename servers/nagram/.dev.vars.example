@@ -1,0 +1,6 @@
+# For local testing only (npm run dev). Copy to .dev.vars, never commit .dev.vars.
+OWNER_PASSPHRASE=a-long-random-phrase-only-you-know
+# Optional: without these two, only recipe and food search work.
+NAGRAM_EMAIL=you@example.com
+NAGRAM_PASSWORD=your-nagram-password
+# Optional: STATIC_TOKEN=random-string-of-24-or-more-characters
