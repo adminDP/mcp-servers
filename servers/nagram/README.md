@@ -17,6 +17,7 @@ Lets Claude (or any MCP client) search recipes and foods on [nagram.cz](https://
 | `get_diary` | A day's meals, totals and goals | Premium |
 | `add_recipe_to_diary` / `add_food_to_diary` | Log a recipe or a food | Premium |
 | `update_diary_entry` / `delete_diary_entries` | Fix a logged entry | Premium |
+| `sync_kt_day` | Copy one day of the Kalorické tabulky diary (pass KT's `get_diary` meals as they are). Skips what is already there; reuses the earlier copy, your own food or a database food within 5 % of KT's values; otherwise creates an own food, which NaGram's staff can see and may approve into its public database | Premium |
 | `get_shopping_list` | Foods and recipes on your list | Premium |
 | `add_recipe_to_shopping_list` / `add_food_to_shopping_list` / `remove_from_shopping_list` | Change the list | Premium |
 
