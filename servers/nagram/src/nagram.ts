@@ -108,6 +108,8 @@ async function describeFailure(res: Response): Promise<string> {
 
 export class NagramClient {
   private session?: Session;
+  /** Requests sent so far; Cloudflare's free plan allows 50 per call. */
+  requests = 0;
 
   constructor(
     private readonly email: string | undefined,
@@ -118,6 +120,7 @@ export class NagramClient {
   // ---- transport -----------------------------------------------------------
 
   private send(method: string, path: string, opts: { query?: Json; body?: unknown; token?: string } = {}) {
+    this.requests++;
     const url = new URL(`${API}/${path}`);
     for (const [k, v] of Object.entries(opts.query ?? {})) {
       if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
@@ -256,6 +259,25 @@ export class NagramClient {
       if (!existing) await this.authed("DELETE", `meal/${mealGuid}`).catch(() => undefined);
       throw error;
     }
+  }
+
+  /** Creates a meal the day doesn't have yet and returns its id. */
+  async createMeal(date: string, meal: Meal): Promise<string> {
+    return (await this.authed("POST", "meal", { body: { meal_type: meal, date } })).guid;
+  }
+
+  addMealFood(mealGuid: string, foodId: string, amount: number): Promise<Json> {
+    return this.authed("POST", "meal_ingredient", { body: { meal: mealGuid, ingredient: foodId, amount } });
+  }
+
+  /** Foods this account created itself. */
+  async ownFoods(search: string): Promise<Json[]> {
+    return (await this.authed("GET", "ingredient/personal", { query: { search, limit: 24, offset: 0 } })).results ?? [];
+  }
+
+  /** NaGram may later approve an own food into its public database; until then only this account can use it. */
+  createFood(food: Json): Promise<Json> {
+    return this.authed("POST", "ingredient", { body: food });
   }
 
   updateDiaryItem(kind: "meal_recipe" | "meal_ingredient", id: string, body: Json): Promise<Json> {

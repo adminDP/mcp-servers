@@ -8,6 +8,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { handleAuthorize, type AuthEnv } from "./auth";
 import { NagramClient } from "./nagram";
+import { registerSyncTool } from "./sync";
 import { registerTools } from "./tools";
 
 export interface Env extends AuthEnv {
@@ -23,7 +24,9 @@ const SCOPES = ["mcp"];
 const mcpHandler = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const server = new McpServer({ name: "nagram", version: "0.1.0" });
-    registerTools(server, new NagramClient(env.NAGRAM_EMAIL, env.NAGRAM_PASSWORD, env.OAUTH_KV));
+    const nagram = new NagramClient(env.NAGRAM_EMAIL, env.NAGRAM_PASSWORD, env.OAUTH_KV);
+    registerTools(server, nagram);
+    registerSyncTool(server, nagram, env.OAUTH_KV);
     // Stateless: every request gets a fresh server, so no Durable Objects are needed.
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
