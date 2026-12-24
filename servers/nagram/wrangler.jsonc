@@ -1,0 +1,15 @@
+{
+  // One Worker = one MCP server. Name becomes https://<name>.<your-subdomain>.workers.dev
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nagram-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  // Stores OAuth tokens (hashed) and the cached NaGram session.
+  // No id: wrangler creates the namespace on first deploy.
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+  "vars": { "SERVER_TITLE": "NaGram" }
+  // Secrets (set in Cloudflare, never in this file): OWNER_PASSPHRASE, NAGRAM_EMAIL, NAGRAM_PASSWORD, STATIC_TOKEN
+}
