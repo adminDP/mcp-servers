@@ -288,7 +288,7 @@ export function registerTools(server: McpServer, nagram: NagramClient) {
     },
     async ({ entry_ids, date = pragueToday() }) => {
       const entries = await findEntries(date, [...new Set(entry_ids)]);
-      for (const e of entries) await nagram.deleteDiaryItem(e.kind, e.entry_id);
+      await nagram.deleteDiaryItems(date, entries);
       return json({ deleted: entries.map((e) => e.name), date });
     },
   );
