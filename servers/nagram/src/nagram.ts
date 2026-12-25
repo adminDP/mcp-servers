@@ -78,6 +78,7 @@ export class NagramError extends Error {
   constructor(
     message: string,
     readonly status?: number,
+    readonly body?: Json,
   ) {
     super(message);
   }
@@ -95,14 +96,14 @@ function claims(token: string): Claims {
 
 const isFresh = (token: string) => (claims(token).exp ?? 0) * 1000 > Date.now() + 60_000;
 
-async function describeFailure(res: Response): Promise<string> {
+async function readFailure(res: Response): Promise<{ message: string; body?: Json }> {
   const text = await res.text();
   try {
     const body = JSON.parse(text) as Json;
-    return String(body.message ?? body.detail ?? body.code ?? text).slice(0, 300);
+    return { message: String(body.message ?? body.detail ?? body.code ?? text).slice(0, 300), body };
   } catch {
     // NaGram answers unknown filter values with an HTML error page.
-    return res.status >= 500 ? "server error (often an unsupported parameter value)" : `HTTP ${res.status}`;
+    return { message: res.status >= 500 ? "server error (often an unsupported parameter value)" : `HTTP ${res.status}` };
   }
 }
 
@@ -132,7 +133,10 @@ export class NagramClient {
   }
 
   private async parse(res: Response): Promise<any> {
-    if (!res.ok) throw new NagramError(`NaGram: ${await describeFailure(res)} (HTTP ${res.status})`, res.status);
+    if (!res.ok) {
+      const { message, body } = await readFailure(res);
+      throw new NagramError(`NaGram: ${message} (HTTP ${res.status})`, res.status, body);
+    }
     return res.status === 204 ? null : res.json();
   }
 
@@ -175,7 +179,7 @@ export class NagramClient {
     const res = await this.send("POST", "login", { body: { email: this.email, password: this.password } });
     if (!res.ok) {
       throw new NagramError(
-        `NaGram sign-in failed: ${await describeFailure(res)}. Check NAGRAM_EMAIL and NAGRAM_PASSWORD; ` +
+        `NaGram sign-in failed: ${(await readFailure(res)).message}. Check NAGRAM_EMAIL and NAGRAM_PASSWORD; ` +
           "an account created with Google or Apple needs a password first (nagram.cz, forgotten password).",
         res.status,
       );
@@ -241,8 +245,10 @@ export class NagramClient {
     try {
       return await this.authed("GET", `meal_day/${date}`);
     } catch (error) {
-      // An empty day is a 404.
-      if (error instanceof NagramError && error.status === 404) return { date, meals: [] };
+      // An empty day is a 404 whose body still carries the day's goals.
+      if (error instanceof NagramError && error.status === 404) {
+        return { date, meals: [], day_goals: error.body?.day_goals };
+      }
       throw error;
     }
   }
@@ -284,8 +290,17 @@ export class NagramClient {
     return this.authed("PATCH", `${kind}/${id}`, { body });
   }
 
-  async deleteDiaryItem(kind: "meal_recipe" | "meal_ingredient", id: string): Promise<void> {
-    await this.authed("DELETE", `${kind}/${id}`);
+  /** Deletes entries, then any meal this left empty (NaGram keeps those as blank slots). */
+  async deleteDiaryItems(date: string, items: { kind: "meal_recipe" | "meal_ingredient"; entry_id: string }[]): Promise<void> {
+    const ids = new Set(items.map((i) => i.entry_id));
+    const contents = (m: Json): Json[] => [...(m.recipes ?? []), ...(m.ingredients ?? [])];
+    const touched = new Set(
+      ((await this.getDay(date)).meals as Json[]).filter((m) => contents(m).some((i) => ids.has(i.guid))).map((m) => m.guid),
+    );
+    for (const { kind, entry_id } of items) await this.authed("DELETE", `${kind}/${entry_id}`);
+    for (const meal of (await this.getDay(date)).meals as Json[]) {
+      if (touched.has(meal.guid) && !contents(meal).length) await this.authed("DELETE", `meal/${meal.guid}`);
+    }
   }
 
   async getCart(): Promise<{ ingredients: Json[]; recipes: Json[] }> {

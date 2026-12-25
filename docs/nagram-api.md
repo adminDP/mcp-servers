@@ -3,7 +3,7 @@
 Unofficial, read from the website's own JavaScript on 2026-12-24. Base URL `https://nagram.cz/api`, JSON in and out.
 
 **Verified live (no login):** `recipe`, `recipe/{guid or slug}`, `ingredient?search=`, `ingredient/{guid}`, `tag`.
-**Taken from the website code, not yet tried with a real account:** everything under *Account*.
+**Verified with a real Premium account:** everything under *Account*, except `refresh_token`.
 
 ## Recipes: `GET recipe?status=Approved&…`
 
@@ -18,7 +18,7 @@ Unofficial, read from the website's own JavaScript on 2026-12-24. Base URL `http
 ## Account (`Authorization: Bearer <access>`)
 
 - `POST login {email, password}` and `POST refresh_token {refresh}` return `{access, refresh}`. The access JWT carries `user_guid` and `is_premium`.
-- Diary: `GET meal_day/{date}` (404 = empty day), `POST meal {meal_type, date}`, `POST meal_recipe {meal, recipe, portion_size}`, `POST meal_ingredient {meal, ingredient, amount}`, `PATCH`/`DELETE` on `meal_recipe/{guid}`, `meal_ingredient/{guid}`, `DELETE meal/{guid}`
+- Diary: `GET meal_day/{date}` (404 = empty day; the website reads `day_goals` from its body), `POST meal {meal_type, date}`, `POST meal_recipe {meal, recipe, portion_size}`, `POST meal_ingredient {meal, ingredient, amount}`, `PATCH`/`DELETE` on `meal_recipe/{guid}`, `meal_ingredient/{guid}`, `DELETE meal/{guid}`. Deleting the last entry leaves an empty meal behind.
 - Own foods: `GET ingredient/personal?search=&limit=&offset=`, `POST ingredient {name, weight_units: Gram|Milliliter|Piece, amount: 100|100|1, calories, protein, …, from_source: "user", barcodes: []}`, `PATCH`/`DELETE ingredient/{guid}`. New ones have status Pending; NaGram's staff may approve them into the public database, after which they can't be edited or deleted.
 - Shopping list: `GET cart/{user_guid}` (404 = empty), `POST cart_recipe {recipe}`, `POST cart_ingredient {ingredient, amount}`, `PATCH`/`DELETE` on `cart_recipe/{guid}`, `cart_ingredient/{guid}`
 - Favourites: `GET recipe/favorites`, `POST user/{user_guid}/favorites {favorites: [guid], add}`
