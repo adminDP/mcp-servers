@@ -292,8 +292,11 @@ async function findOrCreate(
   const per = unit === "Piece" ? 1 : 100;
   if (dryRun && planned.has(item.food_id)) return undefined;
   planned.add(item.food_id);
-  report.created_foods.push(`${name} (${per} ${unit}: ${Math.round(want.kcal * per)} kcal)`);
-  if (dryRun) return undefined;
+  const label = `${name} (${per} ${unit}: ${Math.round(want.kcal * per)} kcal)`;
+  if (dryRun) {
+    report.created_foods.push(label);
+    return undefined;
+  }
   const food = await nagram.createFood({
     name,
     weight_units: unit,
@@ -306,12 +309,13 @@ async function findOrCreate(
     protein: r1(want.protein * per),
     carbohydrates: r1(want.carbohydrates * per),
     fat: r1(want.fat * per),
-    // KT's diary doesn't return these, so leave them unknown rather than zero.
+    // KT's diary doesn't return these, so leave them unknown. NaGram refuses an unknown fiber; its website sends 0.
     saturated_fats: null,
     sugars: null,
-    fiber: null,
     salt: null,
+    fiber: 0,
   });
   if (!food?.guid) throw new NagramError("NaGram returned no id for the new food; its API may have changed.");
+  report.created_foods.push(label);
   return toMapping(food);
 }
